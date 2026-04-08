@@ -3,3 +3,6 @@
 .vscode/c_cpp_properties.json
 .vscode/launch.json
 .vscode/ipch
+
+# Personal configuration (contains WiFi credentials and encryption key)
+include/config.h

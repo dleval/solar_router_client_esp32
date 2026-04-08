@@ -75,6 +75,17 @@
 #define TRIAC_DRIVER  1   // TRIAC_DRIVER_I2C
 
 // =============================================================================
+//  DimmerLink I2C configuration  (used when TRIAC_DRIVER == TRIAC_DRIVER_I2C)
+//  Dimming curve: 0 = LINEAR (universal)
+//                1 = RMS    (incandescent / halogen)
+//                2 = LOG    (LED, matches eye perception)
+// =============================================================================
+#define TRIAC_I2C_SDA        21      // GPIO SDA (ESP32 default)
+#define TRIAC_I2C_SCL        22      // GPIO SCL (ESP32 default)
+#define TRIAC_I2C_ADDR       0x50    // DimmerLink default address
+#define TRIAC_I2C_CURVE      0       // 0 = LINEAR
+
+// =============================================================================
 //  Safety thresholds
 // =============================================================================
 #define TRIAC_MAX_TEMP_C      80        // Over-temperature trip point (°C)
