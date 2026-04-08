@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: MIT
+// Copyright (c) 2026 David Leval
+
 #pragma once
 
 // =============================================================================
@@ -41,20 +44,19 @@
 //  Temperature sensors  (NTC thermistors via ADC1)
 //  Set NUM_TEMP_SENSORS to 0 to disable temperature monitoring entirely.
 //
-//  ADC channel → GPIO mapping (examples per variant):
-//  ┌───────────┬───────────┬──────────────┬──────────────┐
-//  │ Variant   │ CH0 GPIO  │ CH1 GPIO     │ Notes        │
-//  ├───────────┼───────────┼──────────────┼──────────────┤
-//  │ ESP32     │ GPIO34    │ GPIO35       │ CH6, CH7     │
-//  │ ESP32-S3  │ GPIO1     │ GPIO2        │ CH0, CH1     │
-//  │ ESP32-C3  │ GPIO0     │ GPIO1        │ CH0, CH1     │
-//  │ ESP32-C6  │ GPIO0     │ GPIO1        │ CH0, CH1     │
-//  └───────────┴───────────┴──────────────┴──────────────┘
-//  Use numeric channel IDs (0-9) — cast to adc_channel_t internally.
+//  GPIO pin mapping (examples per variant):
+//  ┌───────────┬───────────┬──────────────┐
+//  │ Variant   │ PIN_0     │ PIN_1        │
+//  ├───────────┼───────────┼──────────────┤
+//  │ ESP32     │ GPIO34    │ GPIO35       │
+//  │ ESP32-S3  │ GPIO1     │ GPIO2        │
+//  │ ESP32-C3  │ GPIO0     │ GPIO1        │
+//  │ ESP32-C6  │ GPIO0     │ GPIO1        │
+//  └───────────┴───────────┴──────────────┘
 // =============================================================================
-#define NUM_TEMP_SENSORS     2
-#define TEMP_ADC_CHANNEL_0   6    // ADC1_CH6  (GPIO34 on ESP32)
-#define TEMP_ADC_CHANNEL_1   7    // ADC1_CH7  (GPIO35 on ESP32)
+#define NUM_TEMP_SENSORS  2
+#define TEMP_ADC_PIN_0    34   // GPIO34 (ADC1_CH6) on ESP32
+#define TEMP_ADC_PIN_1    35   // GPIO35 (ADC1_CH7) on ESP32
 
 #define NTC_BETA_VALUE           3950       // Coefficient β of the NTC
 #define NTC_NOMINAL_RESISTANCE   10000      // NTC resistance at 25 °C (Ω)
@@ -63,6 +65,14 @@
 // series resistor between VCC and ADC pin).
 #define TEMP_SERIES_RESISTOR     10000      // Ω
 #define TEMP_SAMPLE_PERIOD_MS    200        // Sampling interval (ms)
+
+// =============================================================================
+//  Triac driver backend
+//  TRIAC_DRIVER_DIRECT (0) — GPIO zero-crossing + phase-angle firing
+//  TRIAC_DRIVER_I2C    (1) — I2C-based power controller
+//  See lib/triac_control/triac_control.h for driver constants.
+// =============================================================================
+#define TRIAC_DRIVER  1   // TRIAC_DRIVER_I2C
 
 // =============================================================================
 //  Safety thresholds

@@ -1,42 +1,45 @@
+// SPDX-License-Identifier: MIT
+// Copyright (c) 2026 David Leval
+
 #pragma once
 
-#ifdef __cplusplus
-extern "C" {
-#endif
+class ConfigManager {
+public:
+    static ConfigManager& instance();
 
-/**
- * @brief Initialise the config manager.
- *
- * Reads overridable parameters from NVS (namespace "power_client").
- * Falls back to the compile-time values in config.h when an NVS key is absent.
- * Must be called before any config_get_*() function.
- *
- * NVS keys (all stored as strings):
- *   "wifi_ssid"   — Wi-Fi SSID
- *   "wifi_pass"   — Wi-Fi password
- *   "server_ip"   — Server IPv4 address (dotted-decimal)
- *   "client_id"   — Client identifier string
- *   "client_name" — Human-readable client name
- *   "enc_key"     — 64-char hex encryption key
- *
- * NVS keys (stored as int32):
- *   "max_power"   — Maximum power in Watts (server-side override)
- */
-void config_manager_init(void);
+    /**
+     * Initialise NVS and load runtime overrides on top of config.h defaults.
+     * Must be called before any getter.
+     *
+     * NVS namespace "power_client" — keys (strings):
+     *   "wifi_ssid", "wifi_pass", "server_ip", "client_id", "client_name", "enc_key"
+     * NVS key (int32): "max_power"
+     */
+    void init();
 
-const char *config_get_wifi_ssid(void);
-const char *config_get_wifi_password(void);
-const char *config_get_server_ip(void);
-const char *config_get_client_id(void);
-const char *config_get_client_name(void);
-const char *config_get_encryption_key(void);
+    const char* wifiSsid()       const { return _wifiSsid; }
+    const char* wifiPassword()   const { return _wifiPassword; }
+    const char* serverIp()       const { return _serverIp; }
+    const char* clientId()       const { return _clientId; }
+    const char* clientName()     const { return _clientName; }
+    const char* encryptionKey()  const { return _encryptionKey; }
+    int         maxPower()       const { return _maxPowerW; }
 
-/** @brief Return the max power in Watts (NVS override or MAX_POWER_W from config.h). */
-int config_get_max_power(void);
+    /** Persist a new max power value to NVS key "max_power". */
+    void setMaxPower(int watts);
 
-/** @brief Persist a new max power value to NVS key "max_power". */
-void config_set_max_power(int watts);
+private:
+    ConfigManager() = default;
 
-#ifdef __cplusplus
-}
-#endif
+    void loadNvsString(void* handle, const char* key,
+                       char* buf, unsigned bufSize, const char* defaultVal);
+    void applyDefaults();
+
+    char _wifiSsid[64]      = {};
+    char _wifiPassword[64]  = {};
+    char _serverIp[32]      = {};
+    char _clientId[64]      = {};
+    char _clientName[64]    = {};
+    char _encryptionKey[66] = {};
+    int  _maxPowerW         = 0;
+};

@@ -1,17 +1,28 @@
+// SPDX-License-Identifier: MIT
+// Copyright (c) 2026 David Leval
+
 #pragma once
-#include <stdbool.h>
-#include <stdint.h>
 
-#ifdef __cplusplus
-extern "C" {
-#endif
+#include "esp_event.h"
+#include "freertos/FreeRTOS.h"
+#include "freertos/event_groups.h"
+#include <cstdint>
 
-bool    network_init(void);
-bool    network_is_connected(void);
-bool    network_wait_connected(uint32_t timeout_ms);
-void    network_deinit(void);
-int8_t  network_get_rssi(void);
+class Network {
+public:
+    static Network& instance();
 
-#ifdef __cplusplus
-}
-#endif
+    bool   init();
+    bool   isConnected() const;
+    bool   waitConnected(uint32_t timeoutMs);
+    void   deinit();
+    int8_t getRssi();
+
+private:
+    Network() = default;
+    static void eventHandler(void* arg, esp_event_base_t base,
+                              int32_t id, void* data);
+
+    EventGroupHandle_t _eventGroup = nullptr;
+    static constexpr EventBits_t CONNECTED_BIT = BIT0;
+};

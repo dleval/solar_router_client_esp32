@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: MIT
+// Copyright (c) 2026 David Leval
+
 #include <Arduino.h>
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
@@ -9,7 +12,7 @@
 #include "config_manager.h"
 #include "network.h"
 #include "communication.h"
-#include "client.h"
+#include "telemetry_client.h"
 #include "power.h"
 #include "temperature.h"
 #include "triac_control.h"
@@ -47,30 +50,30 @@ void setup()
     SR_LOGI(TAG, "=== ESP32 Power Meter Client ===");
 
     // ── Configuration ────────────────────────────────────────────────────────
-    config_manager_init();
+    ConfigManager::instance().init();
 
-    // ── Hardware modules ─────────────────────────────────────────────────────
-    triac_init();
-    power_init();
-    client_init();
+    // ── Hardware modules ───────────────────────────────────────────────
+    TriacControlImpl::instance().init();
+    Power::instance().init();
+    TelemetryClient::instance().init();
 
 #if NUM_TEMP_SENSORS > 0
-    temperature_init();
+    Temperature::instance().init();
 #endif
 
     // ── Network ──────────────────────────────────────────────────────────────
-    if (!network_init()) {
+    if (!Network::instance().init()) {
         SR_LOGE(TAG, "Network init failed — halting");
         return;
     }
 
     SR_LOGI(TAG, "Waiting for Wi-Fi (up to 30 s)…");
-    if (!network_wait_connected(30000)) {
+    if (!Network::instance().waitConnected(30000)) {
         SR_LOGE(TAG, "Wi-Fi not connected after 30 s — rebooting");
         esp_restart();
     }
 
-    if (!communication_init()) {
+    if (!Communication::instance().init()) {
         SR_LOGE(TAG, "Communication init failed — halting");
         return;
     }
@@ -90,7 +93,7 @@ void setup()
                             STACK_NETWORK, NULL, PRIO_NETWORK,
                             NULL, 0);
 
-    xTaskCreate(communication_rx_task, "comm_rx",
+    xTaskCreate(Communication::rxTask, "comm_rx",
                 STACK_COMM_RX, NULL, PRIO_COMM_RX, NULL);
 
     xTaskCreatePinnedToCore(triac_task, "triac",
@@ -98,7 +101,7 @@ void setup()
                             NULL, triac_core);
 
 #if NUM_TEMP_SENSORS > 0
-    xTaskCreate(temperature_task, "temperature",
+    xTaskCreate(Temperature::task, "temperature",
                 STACK_TEMPERATURE, NULL, PRIO_TEMPERATURE, NULL);
 #endif
 
@@ -124,19 +127,19 @@ static void supervision_task(void *pvParameters)
     while (true) {
         bool fault = false;
 
-        if (triac_get_zc_alarm_status()) {
+        if (TriacControlImpl::instance().zcAlarmStatus()) {
             SR_LOGW(TAG, "[safety] Zero-crossing alarm active");
             fault = true;
         }
 
-        float max_temp = temperature_get_max_celsius();
+        float max_temp = Temperature::instance().maxCelsius();
         if (max_temp > (float)TRIAC_MAX_TEMP_C) {
             SR_LOGW(TAG, "[safety] Over-temperature: %.1f °C (limit %d °C)",
                      max_temp, TRIAC_MAX_TEMP_C);
             fault = true;
         }
 
-        int64_t last_ms = client_get_last_alloc_ms();
+        int64_t last_ms = TelemetryClient::instance().lastAllocMs();
         if (last_ms > 0) {
             int64_t now_ms  = esp_timer_get_time() / 1000LL;
             int64_t elapsed = now_ms - last_ms;
@@ -148,8 +151,8 @@ static void supervision_task(void *pvParameters)
 
         if (fault && !s_error_active) {
             s_error_active = true;
-            power_reset();
-            client_set_data(0, power_get_energy_wh(), "error");
+            Power::instance().reset();
+            TelemetryClient::instance().setData(0, Power::instance().getEnergyWh(), ClientState::Error);
             SR_LOGE(TAG, "[safety] Fault latched — load reset to 0 W");
         } else if (!fault && s_error_active) {
             s_error_active = false;
@@ -171,7 +174,7 @@ static void network_task(void *pvParameters)
     int64_t disconnected_since = 0;
 
     while (true) {
-        if (!network_is_connected()) {
+        if (!Network::instance().isConnected()) {
             int64_t now_ms = esp_timer_get_time() / 1000LL;
 
             if (disconnected_since == 0) {
@@ -195,13 +198,13 @@ static void network_task(void *pvParameters)
         int64_t now_ms = esp_timer_get_time() / 1000LL;
 
         if ((now_ms - last_register_ms) >= (int64_t)REGISTER_INTERVAL_MS) {
-            communication_send_register();
+            Communication::instance().sendRegister();
             last_register_ms = now_ms;
         }
 
         if ((now_ms - last_telemetry_ms) >= (int64_t)DATA_SEND_INTERVAL_MS ||
-            xSemaphoreTake(g_telemetry_now, 0) == pdTRUE) {
-            communication_send_telemetry();
+            xSemaphoreTake(Communication::instance().telemetryNow, 0) == pdTRUE) {
+            Communication::instance().sendTelemetry();
             last_telemetry_ms = now_ms;
         }
 
@@ -217,24 +220,24 @@ static void triac_task(void *pvParameters)
 {
     SR_LOGI(TAG, "Triac task started");
 
-    server_alloc_t alloc;
+    ServerAlloc alloc;
 
     while (true) {
-        if (xQueueReceive(g_alloc_queue, &alloc, pdMS_TO_TICKS(500)) != pdTRUE) {
+        if (xQueueReceive(Communication::instance().allocQueue, &alloc, pdMS_TO_TICKS(500)) != pdTRUE) {
             continue;
         }
 
-        if (alloc.sleep_signal || alloc.allowed_power <= 0) {
-            power_reset();
-            client_set_data(0, power_get_energy_wh(), "idle");
+        if (alloc.sleepSignal || alloc.allowedPower <= 0) {
+            Power::instance().reset();
+            TelemetryClient::instance().setData(0, Power::instance().getEnergyWh(), ClientState::Idle);
             SR_LOGI(TAG, "Load → idle (sleep=%s, allowed=%d W)",
-                     alloc.sleep_signal ? "true" : "false", alloc.allowed_power);
+                     alloc.sleepSignal ? "true" : "false", alloc.allowedPower);
         } else {
-            power_set_w(alloc.allowed_power);
-            client_set_data(alloc.allowed_power, power_get_energy_wh(), "charging");
-            SR_LOGI(TAG, "Load → %d W", alloc.allowed_power);
+            Power::instance().setW(alloc.allowedPower);
+            TelemetryClient::instance().setData(alloc.allowedPower, Power::instance().getEnergyWh(), ClientState::Charging);
+            SR_LOGI(TAG, "Load → %d W", alloc.allowedPower);
         }
 
-        xSemaphoreGive(g_telemetry_now);
+        xSemaphoreGive(Communication::instance().telemetryNow);
     }
 }

@@ -1,15 +1,23 @@
+// SPDX-License-Identifier: MIT
+// Copyright (c) 2026 David Leval
+
 #pragma once
 
-#ifdef __cplusplus
-extern "C" {
-#endif
+class Power {
+public:
+    static Power& instance();
 
-void power_init(void);
-void power_set_w(int watts);
-void power_reset(void);
-int  power_get_w(void);
-int  power_get_energy_wh(void);
+    void init();
+    void setW(int watts);
+    void reset();
+    int  getW()        const { return _lastPowerW; }
+    int  getEnergyWh();
 
-#ifdef __cplusplus
-}
-#endif
+private:
+    Power() = default;
+    void flushEnergy();
+
+    long long _energyMwh   = 0;
+    int       _lastPowerW  = 0;
+    long long _lastFlushUs = 0;
+};

@@ -1,37 +1,36 @@
+// SPDX-License-Identifier: MIT
+// Copyright (c) 2026 David Leval
+
 #pragma once
 
-#include <stdbool.h>
-#include <stdint.h>
-
-#ifdef __cplusplus
-extern "C" {
-#endif
+#include "simple_crypto.h"
 #include "freertos/FreeRTOS.h"
 #include "freertos/semphr.h"
 #include "freertos/queue.h"
+#include "lwip/sockets.h"
 
-typedef struct {
-    int  allowed_power;
-    bool sleep_signal;
-} server_alloc_t;
+struct ServerAlloc {
+    int  allowedPower = 0;
+    bool sleepSignal  = false;
+};
 
-/**
- * @brief Binary semaphore — given by triac_task after each power change to
- *        request an immediate telemetry send from network_task.
- */
-extern SemaphoreHandle_t g_telemetry_now;
+class Communication {
+public:
+    static Communication& instance();
 
-/**
- * @brief Queue handle for inbound server allocations (depth 1).
- *        Produced by communication_rx_task(), consumed by triac_task().
- */
-extern QueueHandle_t g_alloc_queue;
+    bool init();
+    void sendRegister();
+    void sendTelemetry();
+    static void rxTask(void* pvParameters);
 
-bool communication_init(void);
-void communication_send_register(void);
-void communication_send_telemetry(void);
-void communication_rx_task(void *pvParameters);
+    SemaphoreHandle_t telemetryNow = nullptr;
+    QueueHandle_t     allocQueue   = nullptr;
 
-#ifdef __cplusplus
-}
-#endif
+private:
+    Communication() = default;
+    bool sendEncrypted(const char* json);
+
+    int                 _sock = -1;
+    struct sockaddr_in  _serverAddr{};
+    simple_crypto_ctx_t _cryptoCtx{};
+};

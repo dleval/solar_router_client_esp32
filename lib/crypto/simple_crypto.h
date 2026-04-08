@@ -1,8 +1,15 @@
+// SPDX-License-Identifier: MIT
+// Copyright (c) 2026 David Leval
+
 #pragma once
 
 #include <stdint.h>
 #include <stddef.h>
 #include <stdbool.h>
+
+#ifdef __cplusplus
+extern "C" {
+#endif
 
 // Wire format: [IV (16 B)] [AES-128-CBC ciphertext (N×16 B)] [HMAC-SHA256 (32 B)]
 #define SIMPLE_CRYPTO_IV_LEN        16
@@ -25,3 +32,7 @@ int simple_crypto_encrypt(const simple_crypto_ctx_t *ctx,
 int simple_crypto_decrypt(const simple_crypto_ctx_t *ctx,
                           const uint8_t *input, size_t input_len,
                           uint8_t *output, size_t output_size, size_t *output_len);
+
+#ifdef __cplusplus
+}
+#endif

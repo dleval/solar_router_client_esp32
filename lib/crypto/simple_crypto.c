@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: MIT
+// Copyright (c) 2026 David Leval
+
 #include "simple_crypto.h"
 #include "mbedtls/aes.h"
 #include "mbedtls/md.h"
