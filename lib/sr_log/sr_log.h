@@ -11,10 +11,20 @@
 #define SR_LOG_INFO    3
 #define SR_LOG_DEBUG   4
 
+// Global default — override in config.h with:
+//   #define SR_LOG_LEVEL_DEFAULT SR_LOG_DEBUG
 #ifndef SR_LOG_LEVEL_DEFAULT
 #define SR_LOG_LEVEL_DEFAULT SR_LOG_INFO
 #endif
 
+// Per-module override — define SR_LOG_LEVEL in your .cpp BEFORE any #include:
+//
+//   #define SR_LOG_LEVEL SR_LOG_DEBUG
+//   #include <Arduino.h>
+//   #include "sr_log.h"
+//   ...
+//
+// If not defined, falls back to SR_LOG_LEVEL_DEFAULT.
 #ifndef SR_LOG_LEVEL
 #define SR_LOG_LEVEL SR_LOG_LEVEL_DEFAULT
 #endif

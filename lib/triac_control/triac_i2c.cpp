@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 David Leval
 
+#define SR_LOG_LEVEL SR_LOG_ERROR
+
 #include "triac_control.h"
 #include "config.h"
 #include "sr_log.h"
