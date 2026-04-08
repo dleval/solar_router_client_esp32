@@ -33,7 +33,7 @@ static const char *TAG = "main";
 #define PRIO_COMM_RX        4
 #define PRIO_TEMPERATURE    2
 
-// Durée maximale de déconnexion avant redémarrage (network_task)
+// Maximum disconnection duration before reboot (network_task)
 #define NETWORK_DISCONNECT_REBOOT_MS  60000
 
 // ─── Forward declarations ────────────────────────────────────────────────────
@@ -42,7 +42,7 @@ static void network_task(void *pvParameters);
 static void triac_task(void *pvParameters);
 
 // =============================================================================
-//  setup() — point d'entrée Arduino (remplace app_main)
+//  Arduino program entry point
 // =============================================================================
 
 void setup()
@@ -108,10 +108,11 @@ void setup()
     SR_LOGI(TAG, "All tasks started");
 }
 
-// loop() est vide : toute la logique s'exécute dans les tâches FreeRTOS.
+// loop() is not used since we have FreeRTOS tasks for everything, 
+// but it must be defined to satisfy the Arduino framework.
 void loop()
 {
-    vTaskDelay(pdMS_TO_TICKS(1000));
+    vTaskDelay(pdMS_TO_TICKS(1000)); // Sleep to reduce CPU usage (tasks do the work)
 }
 
 // =============================================================================
